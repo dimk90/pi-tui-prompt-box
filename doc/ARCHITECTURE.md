@@ -86,6 +86,9 @@ only and the extension never writes it. A missing file or key gives the
 default. An unreadable or invalid file, an invalid value, and an unknown key
 each give a warning through `ctx.ui.notify`, and the default is used.
 
+`userMessageIndent` is passed to `styleChatMessages()` as the left margin of
+the user message boxes.
+
 With `userMessageBoxes` set to `false`, `styleChatMessages()` is not called,
 so Pi's chat messages stay unchanged.
 

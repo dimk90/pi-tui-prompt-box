@@ -20,6 +20,8 @@ export const CONFIG_FILE_NAME = "pi-tui-prompt-box.json";
 export interface PromptBoxConfig {
 	/** Draw user messages in the chat as prompt boxes and hide Pi's thinking level status; see doc/ui.md. */
 	userMessageBoxes: boolean;
+	/** Columns added to the left of the user message boxes; used only with `userMessageBoxes`. */
+	userMessageIndent: number;
 }
 
 /**
@@ -33,7 +35,7 @@ export interface ConfigLoadResult {
 }
 
 /** Configuration used when no override file exists. */
-export const DEFAULT_CONFIG: Readonly<PromptBoxConfig> = { userMessageBoxes: true };
+export const DEFAULT_CONFIG: Readonly<PromptBoxConfig> = { userMessageBoxes: true, userMessageIndent: 0 };
 
 /**
  * Returns the absolute path of the global override file.
@@ -78,12 +80,19 @@ function applyOverrides(overrides: object, filePath: string): ConfigLoadResult {
 	const config = { ...DEFAULT_CONFIG };
 	const warnings: string[] = [];
 	for (const [key, value] of Object.entries(overrides)) {
-		if (key !== "userMessageBoxes")
+		if (key === "userMessageBoxes") {
+			if (typeof value === "boolean")
+				config.userMessageBoxes = value;
+			else
+				warnings.push(`"${key}" in ${filePath} must be true or false.`);
+		} else if (key === "userMessageIndent") {
+			if (typeof value === "number" && Number.isInteger(value) && value >= 0)
+				config.userMessageIndent = value;
+			else
+				warnings.push(`"${key}" in ${filePath} must be a non-negative integer.`);
+		} else {
 			warnings.push(`Unknown key "${key}" in ${filePath}.`);
-		else if (typeof value !== "boolean")
-			warnings.push(`"${key}" in ${filePath} must be true or false.`);
-		else
-			config.userMessageBoxes = value;
+		}
 	}
 
 	return { config, warnings };

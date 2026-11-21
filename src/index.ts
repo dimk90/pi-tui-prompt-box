@@ -86,7 +86,7 @@ export default function promptBox(pi: ExtensionAPI): void {
 		};
 		const chat = config.userMessageBoxes ? findPiContainers(editorTui, editor)?.chat : undefined;
 		if (chat)
-			restoreChatMessages = styleChatMessages(chat, { readBoxColors, resolveBarColor });
+			restoreChatMessages = styleChatMessages(chat, { readBoxColors, resolveBarColor, indent: config.userMessageIndent });
 
 		// Search before setFooter(): it removes the current footer from the tree before calling the factory
 		const builtInFooter = findBuiltInFooter(editorTui);

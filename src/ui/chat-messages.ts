@@ -12,8 +12,6 @@ import { BAR_WIDTH, INNER_PADDING, renderBoxRow } from "./prompt-box-editor.ts";
 
 // Pi's chat status after a thinking level change; the user message boxes show the level by their color
 const THINKING_LEVEL_STATUS = /^Thinking level: \S+$/;
-// The chat is already moved by the box margins
-const NO_MARGINS = { left: 0, right: 0 };
 // Fields of Pi's Markdown that draw the padding and the background of a user message
 const MARKDOWN_BLOCK_FIELDS = ["paddingX", "paddingY", "defaultTextStyle"] as const;
 
@@ -29,6 +27,8 @@ export interface ChatMessageStyle {
 	 * every render.
 	 */
 	resolveBarColor: (messageId: string | undefined) => (text: string) => string;
+	/** Columns before the user message boxes, on top of the box margins the chat is already moved by. */
+	indent: number;
 }
 
 /**
@@ -70,7 +70,7 @@ export function styleChatMessages(chat: ParentComponent, style: ChatMessageStyle
 
 /**
  * Makes the user `message` render as a prompt box: accent bar, and the text lines between a top and a bottom
- * padding row on the box background; see doc/ui.md.
+ * padding row on the box background, moved right by the style indent; see doc/ui.md.
  *
  * Pi's Markdown inside the message keeps rendering the text, without its own padding and background. Pi
  * replaces it when the `outputPad` setting changes, so it is looked up on every render. When it is not found,
@@ -81,6 +81,7 @@ export function styleChatMessages(chat: ParentComponent, style: ChatMessageStyle
 function boxUserMessage(message: UserMessageComponent, style: ChatMessageStyle): () => void {
 	const render = message.render.bind(message);
 	const barColor = style.resolveBarColor(readMessageId(message));
+	const margins = { left: style.indent, right: 0 };
 	let unpadded: { markdown: Markdown; restore: () => void } | undefined;
 	const restoreMarkdown = () => {
 		unpadded?.restore();
@@ -88,7 +89,7 @@ function boxUserMessage(message: UserMessageComponent, style: ChatMessageStyle):
 	};
 
 	message.render = (width: number): readonly string[] => {
-		const textWidth = width - BAR_WIDTH - 2 * INNER_PADDING;
+		const textWidth = width - margins.left - BAR_WIDTH - 2 * INNER_PADDING;
 		const markdown = textWidth < 1 ? undefined : findMarkdown(message);
 		if (!markdown) {
 			restoreMarkdown();
@@ -102,7 +103,7 @@ function boxUserMessage(message: UserMessageComponent, style: ChatMessageStyle):
 		if (textLines.length === 0)
 			return textLines;
 
-		const boxStyle = { margins: NO_MARGINS, barColor, colors: style.readBoxColors() };
+		const boxStyle = { margins, barColor, colors: style.readBoxColors() };
 
 		return [
 			renderBoxRow("", textWidth, boxStyle),

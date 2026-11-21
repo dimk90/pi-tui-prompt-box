@@ -55,13 +55,14 @@ pi install npm:pi-tui-prompt-box
 
 ## Configuration
 
-User message boxes are on by default. To keep Pi's own look for your messages
-in the chat, create
-`~/.pi/agent/extensions/pi-tui-prompt-box.json` and run `/reload`:
+Save overrides in `~/.pi/agent/extensions/pi-tui-prompt-box.json` and run `/reload`.
 
-```json
+```jsonc
 {
-  "userMessageBoxes": false
+  // Draw user messages in the chat as boxes and hide Pi's thinking level status.
+  "userMessageBoxes": true,
+  // Add this many columns to the left of each box when userMessageBoxes is on.
+  "userMessageIndent": 0
 }
 ```
 
