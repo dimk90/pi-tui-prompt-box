@@ -105,7 +105,7 @@ export class PaddedFooter implements Component {
 		this.readRightPadding = readRightPadding;
 	}
 
-	render(width: number): string[] {
+	render(width: number): readonly string[] {
 		const innerWidth = width - LEFT_MARGIN - RIGHT_MARGIN - this.readRightPadding();
 		if (innerWidth < 1)
 			return this.footer.render(width);

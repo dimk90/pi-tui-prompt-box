@@ -75,7 +75,7 @@ export function padComponent(
 	const handleMouse = component.handleMouse?.bind(component);
 	const readInnerWidth = (width: number) => width - LEFT_MARGIN - RIGHT_MARGIN - readRightPadding();
 
-	component.render = (width: number): string[] => {
+	component.render = (width: number): readonly string[] => {
 		if (!shouldPad()) return render(width);
 		const innerWidth = readInnerWidth(width);
 		if (innerWidth < 1) return render(width);

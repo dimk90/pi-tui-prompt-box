@@ -87,7 +87,7 @@ function boxUserMessage(message: UserMessageComponent, style: ChatMessageStyle):
 		unpadded = undefined;
 	};
 
-	message.render = (width: number): string[] => {
+	message.render = (width: number): readonly string[] => {
 		const textWidth = width - BAR_WIDTH - 2 * INNER_PADDING;
 		const markdown = textWidth < 1 ? undefined : findMarkdown(message);
 		if (!markdown) {
@@ -206,7 +206,7 @@ function isStatusText(component: Component): component is StatusText {
  */
 function hideWhile(component: Component, isHidden: () => boolean): () => void {
 	const render = component.render.bind(component);
-	component.render = (width: number): string[] => (isHidden() ? [] : render(width));
+	component.render = (width: number): readonly string[] => (isHidden() ? [] : render(width));
 
 	return () => {
 		Reflect.deleteProperty(component, "render");
