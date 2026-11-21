@@ -34,3 +34,28 @@ Words in the prompt change the reply:
 | `long`  | A long answer, to test scrolling.                          |
 | `slow`  | Waits 5 seconds before streaming, to watch the busy state. |
 | `error` | Ends with a provider error.                                |
+| `retry` | Fails once with an `overloaded` error, so Pi retries it.   |
+
+## Compaction
+
+Pi asks the model for a summary when it compacts the context (`/compact`) or
+summarizes a branch (`/tree`). The demo provider answers with a fixed summary
+after 5 seconds, so you can watch Pi's indicator in the status line.
+
+`/compact` keeps the last `compaction.keepRecentTokens` tokens (20000 by
+default) and fails with `Nothing to compact` when the session is smaller.
+Demo replies are short, so lower the limit for the demo model in
+`~/.pi/agent/settings.json`:
+
+```json
+{
+  "compaction": {
+    "modelOverrides": {
+      "rubber-duck/quack-mini": { "keepRecentTokens": 100 }
+    }
+  }
+}
+```
+
+Then `/compact` works after two or three prompts. It may send two summary
+requests, so the indicator can stay for about 10 seconds.
