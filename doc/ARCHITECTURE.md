@@ -23,7 +23,11 @@ session_shutdown → stop watching the terminal background,
 The editor factory passed to `setEditorComponent` runs when Pi builds the
 editor, so the TUI reference is captured there, not in `session_start`.
 Pi calls it synchronously, so `session_start` can use the reference right
-after `setEditorComponent` returns.
+after `setEditorComponent` returns. In print, JSON, and RPC modes,
+`setEditorComponent` does nothing, so the factory is never called and
+`session_start` returns right after it: no config, no UI calls, and nothing
+for `session_shutdown` to restore. `test/runtime.test.ts` covers print and
+RPC modes.
 
 Pi gives extensions no reference to its built-in footer, and `setFooter`
 replaces it. So `session_start` finds the built-in footer in the TUI component

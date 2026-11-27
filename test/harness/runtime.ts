@@ -30,10 +30,15 @@ export const MOCK_PROVIDER = "mock";
 /** Id of the single mock model. */
 export const MOCK_MODEL = "mock";
 
+/** Pi does not export the type of `bindExtensions()` options. */
+type ExtensionBindings = Parameters<AgentSession["bindExtensions"]>[0];
+
 /** Options of one runtime. */
 export interface RuntimeOptions {
 	/** Extension factories in load order, such as the extension and test fixtures. */
 	readonly extensions: readonly ExtensionFactory[];
+	/** Mode and UI context the extensions are bound with; print mode without a UI context by default. */
+	readonly bindings?: Pick<ExtensionBindings, "mode" | "uiContext">;
 }
 
 /** A running Pi session with the provider it talks to. */
@@ -86,6 +91,7 @@ export async function createRuntime(t: TestContext, options: RuntimeOptions): Pr
 
 	const errors: string[] = [];
 	await session.bindExtensions({
+		...options.bindings,
 		onError: (error) => { errors.push(`${error.event}: ${error.error}`); },
 	});
 
