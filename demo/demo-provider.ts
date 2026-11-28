@@ -107,6 +107,7 @@ export default function demoProvider(pi: ExtensionAPI): void {
 function createResponder(): (context: TranscriptContext, options: SimpleStreamOptions | undefined) => Promise<AssistantMessage> {
 	// Pi's retry sends the same user message again, so its timestamp tells a retry from a new prompt
 	let failedPromptTimestamp: number | undefined;
+	let failedAttempts = 0;
 
 	return async (context, options) => {
 		const prompt = context.messages.findLast((message): message is UserMessage => message.role === "user");
@@ -117,11 +118,17 @@ function createResponder(): (context: TranscriptContext, options: SimpleStreamOp
 			await waitUnlessAborted(reply.delayMs, options?.signal);
 
 		const isRetry = prompt !== undefined && prompt.timestamp === failedPromptTimestamp;
-		const error = isRetry ? undefined : reply.firstAttemptError;
-		if (error !== undefined)
-			failedPromptTimestamp = prompt?.timestamp;
+		if (!isRetry)
+			failedAttempts = 0;
 
-		return createAssistantMessage(reply, error);
+		const retryableError = reply.retryableError;
+		const shouldFail = retryableError !== undefined && failedAttempts < retryableError.attempts;
+		if (shouldFail) {
+			failedPromptTimestamp = prompt?.timestamp;
+			failedAttempts++;
+		}
+
+		return createAssistantMessage(reply, shouldFail ? retryableError.message : undefined);
 	};
 }
 

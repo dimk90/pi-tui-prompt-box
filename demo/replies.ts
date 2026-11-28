@@ -15,6 +15,9 @@ const ERROR_MESSAGE = "The duck flew away (demo error)";
 // Pi retries a turn only when the error message matches its retryable patterns, such as `overloaded`
 const RETRYABLE_ERROR_MESSAGE = "The duck is overloaded (demo error)";
 
+/** `retry` or `retryN`: the prompt fails N times, once when N is absent, before the answer. */
+const RETRY_KEYWORD_PATTERN = /\bretry(\d*)\b/i;
+
 /** Pause before a summary starts streaming, so Pi's compaction indicator stays on screen. */
 const SUMMARY_DELAY_MS = 5_000;
 
@@ -75,8 +78,15 @@ export interface DemoReply {
 	readonly delayMs: number;
 	/** Provider error message that replaces the answer. */
 	readonly error?: string;
-	/** Retryable provider error message that replaces the answer on the first attempt only. */
-	readonly firstAttemptError?: string;
+	/** Retryable provider error that replaces the answer on the first `attempts` attempts. */
+	readonly retryableError?: RetryableError;
+}
+
+/** Retryable provider error of a reply. */
+export interface RetryableError {
+	readonly message: string;
+	/** Number of attempts that fail before the answer comes. */
+	readonly attempts: number;
 }
 
 /**
@@ -86,6 +96,7 @@ export interface DemoReply {
  *   slow    a pause before streaming, to watch the busy indicator
  *   error   a provider error instead of the answer
  *   retry   a retryable provider error on the first attempt, so Pi retries
+ *   retryN  the same on the first N attempts, for example `retry3`
  * `level` is undefined when thinking is off.
  */
 export function createReply(prompt: string, level: ThinkingLevel | undefined): DemoReply {
@@ -95,8 +106,18 @@ export function createReply(prompt: string, level: ThinkingLevel | undefined): D
 		return { thinking, text: "", delayMs, error: ERROR_MESSAGE };
 
 	const sectionCount = hasKeyword(prompt, "long") ? LONG_SECTION_COUNT : 1;
-	const firstAttemptError = hasKeyword(prompt, "retry") ? RETRYABLE_ERROR_MESSAGE : undefined;
-	return { thinking, text: createAnswer(prompt, sectionCount), delayMs, firstAttemptError };
+	const retryableError = readRetryableError(prompt);
+	return { thinking, text: createAnswer(prompt, sectionCount), delayMs, retryableError };
+}
+
+/** Retryable error for the `retry` or `retryN` keyword, undefined without it or for `retry0`. */
+function readRetryableError(prompt: string): RetryableError | undefined {
+	const match = RETRY_KEYWORD_PATTERN.exec(prompt);
+	if (match === null)
+		return undefined;
+
+	const attempts = match[1] === "" ? 1 : Number(match[1]);
+	return attempts > 0 ? { message: RETRYABLE_ERROR_MESSAGE, attempts } : undefined;
 }
 
 /**

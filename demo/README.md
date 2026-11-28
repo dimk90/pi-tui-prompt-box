@@ -13,7 +13,7 @@ prompt box colors for each of them.
 From the repository root:
 
 ```bash
-pi -e . -e ./demo/demo-provider.ts --model rubber-duck/quack-mini
+pi -e . -e ./demo/demo-provider.ts --model rubber-duck/quack-mini --no-extensions
 ```
 
 To check a routed model, select `rubber-duck/auto` instead (`--model` or
@@ -29,12 +29,20 @@ thinking levels, and there is none when thinking is `off`.
 
 Words in the prompt change the reply:
 
-| Word    | Reply                                                      |
-| ------- | ---------------------------------------------------------- |
-| `long`  | A long answer, to test scrolling.                          |
-| `slow`  | Waits 5 seconds before streaming, to watch the busy state. |
-| `error` | Ends with a provider error.                                |
-| `retry` | Fails once with an `overloaded` error, so Pi retries it.   |
+| Word     | Reply                                                      |
+| -------- | ---------------------------------------------------------- |
+| `long`   | A long answer, to test scrolling.                          |
+| `slow`   | Waits 5 seconds before streaming, to watch the busy state. |
+| `error`  | Ends with a provider error.                                |
+| `retry`  | Fails once with an `overloaded` error, so Pi retries it.   |
+| `retryN` | Fails N times, for example `retry3`, then answers.         |
+
+## Retries
+
+Pi waits before each retry: 2, 4, then 8 seconds by default, and it retries
+at most 3 times. So `retry3` shows the retry state for about 14 seconds, and
+`retry4` ends with the error. With `slow`, each attempt also waits 5 seconds.
+
 
 ## Compaction
 
