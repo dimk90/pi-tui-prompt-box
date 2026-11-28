@@ -1,9 +1,10 @@
 # Changelog
 
-## [0.3.0] - Unreleased
+## [0.3.0] - 28.11.2026
 
 ### New
 * `[config]` Add the `userMessageIndent` option to move user message boxes right.
+
 
 ## [0.2.0] - 18.11.2026
 
