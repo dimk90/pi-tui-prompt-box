@@ -5,6 +5,10 @@
 ### New
 * `[config]` Add the `userMessageIndent` option to move user message boxes right.
 
+---
+
+<img alt="v0.9.0 icons demo" width="800" src="https://media.githubusercontent.com/media/dimk90/pi-tui-prompt-box/91505398fbf379576202b4978edff7535d375c55/doc/images/user-message-indent.gif" />
+
 
 ## [0.2.0] - 18.11.2026
 
