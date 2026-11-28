@@ -16,13 +16,15 @@ import {
 	type FauxContentBlock,
 	fauxText,
 	fauxThinking,
+	type Message,
 	type ModelThinkingLevel,
 	type SimpleStreamOptions,
 	type TranscriptContext,
+	type UserMessage,
 } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ProviderModelConfig } from "@earendil-works/pi-coding-agent";
 
-import { createReply } from "./replies.ts";
+import { createReply, createSummaryReply, type DemoReply } from "./replies.ts";
 
 /** Provider id, used in `--model rubber-duck/quack-mini`. */
 const DEMO_PROVIDER = "rubber-duck";
@@ -40,6 +42,9 @@ const ROUTER_MODEL = "auto";
 const ROUTER_THINKING_LEVELS: readonly ModelThinkingLevel[] = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 
 const DEMO_API = "rubber-duck-demo";
+
+// Pi sends this system prompt for compaction and branch summaries, but does not export it
+const SUMMARY_PROMPT_START = "You are a context summarization assistant.";
 
 /** Streaming speed: a default reply takes about 1–2 seconds. */
 const TOKENS_PER_SECOND = 80;
@@ -62,6 +67,7 @@ const MODEL = {
  */
 export default function demoProvider(pi: ExtensionAPI): void {
 	const core = createFauxCore({ api: DEMO_API, provider: DEMO_PROVIDER, tokensPerSecond: TOKENS_PER_SECOND });
+	const respond = createResponder();
 
 	pi.registerProvider(DEMO_PROVIDER, {
 		name: DEMO_PROVIDER_NAME,
@@ -93,33 +99,66 @@ export default function demoProvider(pi: ExtensionAPI): void {
 	});
 }
 
-/** Builds the assistant message for the last user prompt, after the reply's delay. */
-async function respond(context: TranscriptContext, options: SimpleStreamOptions | undefined): Promise<AssistantMessage> {
-	const reply = createReply(readLastPrompt(context), options?.reasoning);
-	if (reply.delayMs > 0)
-		await waitUnlessAborted(reply.delayMs, options?.signal);
+/**
+ * Creates the function that builds the assistant message for each request,
+ * after the reply's delay. A summary request gets the summary reply, any other
+ * request the reply to the last user prompt.
+ */
+function createResponder(): (context: TranscriptContext, options: SimpleStreamOptions | undefined) => Promise<AssistantMessage> {
+	// Pi's retry sends the same user message again, so its timestamp tells a retry from a new prompt
+	let failedPromptTimestamp: number | undefined;
+	let failedAttempts = 0;
 
+	return async (context, options) => {
+		const prompt = context.messages.findLast((message): message is UserMessage => message.role === "user");
+		const reply = isSummaryRequest(context)
+			? createSummaryReply()
+			: createReply(readText(prompt?.content ?? ""), options?.reasoning);
+		if (reply.delayMs > 0)
+			await waitUnlessAborted(reply.delayMs, options?.signal);
+
+		const isRetry = prompt !== undefined && prompt.timestamp === failedPromptTimestamp;
+		if (!isRetry)
+			failedAttempts = 0;
+
+		const retryableError = reply.retryableError;
+		const shouldFail = retryableError !== undefined && failedAttempts < retryableError.attempts;
+		if (shouldFail) {
+			failedPromptTimestamp = prompt?.timestamp;
+			failedAttempts++;
+		}
+
+		return createAssistantMessage(reply, shouldFail ? retryableError.message : undefined);
+	};
+}
+
+/** Checks if the request carries Pi's summarization system prompt. */
+function isSummaryRequest(context: TranscriptContext): boolean {
+	return context.messages.some(
+		(message) => message.role === "system" && readText(message.content).startsWith(SUMMARY_PROMPT_START),
+	);
+}
+
+/** Builds the assistant message for `reply`, failing with `error` instead of the answer when it is set. */
+function createAssistantMessage(reply: DemoReply, error: string | undefined): AssistantMessage {
 	const content: FauxContentBlock[] = [];
 	if (reply.thinking !== undefined)
 		content.push(fauxThinking(reply.thinking));
 
-	if (reply.error !== undefined)
-		return fauxAssistantMessage(content, { stopReason: "error", errorMessage: reply.error });
+	const errorMessage = reply.error ?? error;
+	if (errorMessage !== undefined)
+		return fauxAssistantMessage(content, { stopReason: "error", errorMessage });
 
 	content.push(fauxText(reply.text));
 	return fauxAssistantMessage(content);
 }
 
-/** Text of the last user message, or an empty string. */
-function readLastPrompt(context: TranscriptContext): string {
-	const message = context.messages.findLast((candidate) => candidate.role === "user");
-	if (message === undefined)
-		return "";
+/** Text of a message's content, without images. */
+function readText(content: Message["content"]): string {
+	if (typeof content === "string")
+		return content;
 
-	if (typeof message.content === "string")
-		return message.content;
-
-	return message.content.map((block) => (block.type === "text" ? block.text : "")).join("\n");
+	return content.map((block) => (block.type === "text" ? block.text : "")).join("\n");
 }
 
 /** Waits `delayMs`, or less when `signal` aborts; the faux core then reports the abort. */

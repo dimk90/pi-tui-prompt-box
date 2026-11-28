@@ -11,12 +11,16 @@ test("loadConfigFile returns the defaults silently when the file is missing", as
 
 	assert.deepEqual(loadConfigFile(join(directory, CONFIG_FILE_NAME)), { config: DEFAULT_CONFIG, warnings: [] });
 	assert.equal(DEFAULT_CONFIG.userMessageBoxes, true);
+	assert.equal(DEFAULT_CONFIG.userMessageIndent, 0);
 });
 
-test("loadConfigFile applies the userMessageBoxes override", async (t) => {
-	const filePath = await writeConfigFile(t, `{ "userMessageBoxes": false }`);
+test("loadConfigFile applies the overrides", async (t) => {
+	const filePath = await writeConfigFile(t, `{ "userMessageBoxes": false, "userMessageIndent": 4 }`);
 
-	assert.deepEqual(loadConfigFile(filePath), { config: { userMessageBoxes: false }, warnings: [] });
+	assert.deepEqual(loadConfigFile(filePath), {
+		config: { userMessageBoxes: false, userMessageIndent: 4 },
+		warnings: [],
+	});
 });
 
 test("loadConfigFile warns about invalid and unknown keys and keeps the valid ones", async (t) => {
@@ -26,9 +30,20 @@ test("loadConfigFile warns about invalid and unknown keys and keeps the valid on
 		warnings: [`"userMessageBoxes" in ${invalid} must be true or false.`],
 	});
 
+	const invalidIndent = await writeConfigFile(t, `{ "userMessageIndent": 1.5 }`);
+	assert.deepEqual(loadConfigFile(invalidIndent), {
+		config: DEFAULT_CONFIG,
+		warnings: [`"userMessageIndent" in ${invalidIndent} must be a non-negative integer.`],
+	});
+
+	const negativeIndent = await writeConfigFile(t, `{ "userMessageIndent": -1 }`);
+	assert.deepEqual(loadConfigFile(negativeIndent).warnings, [
+		`"userMessageIndent" in ${negativeIndent} must be a non-negative integer.`,
+	]);
+
 	const unknown = await writeConfigFile(t, `{ "userMessageBox": false, "userMessageBoxes": false }`);
 	assert.deepEqual(loadConfigFile(unknown), {
-		config: { userMessageBoxes: false },
+		config: { ...DEFAULT_CONFIG, userMessageBoxes: false },
 		warnings: [`Unknown key "userMessageBox" in ${unknown}.`],
 	});
 });

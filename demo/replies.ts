@@ -1,7 +1,8 @@
 /**
  * Fake replies of the demo provider: thinking text sized by the thinking
  * level, and a markdown answer that quotes the prompt. Keywords in the prompt
- * pick special replies for manual testing.
+ * pick special replies for manual testing. Summary requests, sent by Pi for
+ * compaction and branch summaries, get a fixed summary.
  */
 import type { ThinkingLevel } from "@earendil-works/pi-ai";
 
@@ -10,6 +11,28 @@ const SLOW_DELAY_MS = 5_000;
 
 /** Error message of a reply when the prompt has the `error` keyword. */
 const ERROR_MESSAGE = "The duck flew away (demo error)";
+
+// Pi retries a turn only when the error message matches its retryable patterns, such as `overloaded`
+const RETRYABLE_ERROR_MESSAGE = "The duck is overloaded (demo error)";
+
+/** `retry` or `retryN`: the prompt fails N times, once when N is absent, before the answer. */
+const RETRY_KEYWORD_PATTERN = /\bretry(\d*)\b/i;
+
+/** Pause before a summary starts streaming, so Pi's compaction indicator stays on screen. */
+const SUMMARY_DELAY_MS = 5_000;
+
+/** Text of every summary reply. */
+const SUMMARY_TEXT = [
+	"## Goal",
+	"The user explained a problem to a rubber duck.",
+	"",
+	"## Progress",
+	"- The duck listened carefully.",
+	"- No tokens were spent.",
+	"",
+	"## Next Steps",
+	"- Explain the problem again.",
+].join("\n");
 
 /** Number of answer sections when the prompt has the `long` keyword. */
 const LONG_SECTION_COUNT = 20;
@@ -55,6 +78,15 @@ export interface DemoReply {
 	readonly delayMs: number;
 	/** Provider error message that replaces the answer. */
 	readonly error?: string;
+	/** Retryable provider error that replaces the answer on the first `attempts` attempts. */
+	readonly retryableError?: RetryableError;
+}
+
+/** Retryable provider error of a reply. */
+export interface RetryableError {
+	readonly message: string;
+	/** Number of attempts that fail before the answer comes. */
+	readonly attempts: number;
 }
 
 /**
@@ -63,6 +95,8 @@ export interface DemoReply {
  *   long    many answer sections, to test scrolling
  *   slow    a pause before streaming, to watch the busy indicator
  *   error   a provider error instead of the answer
+ *   retry   a retryable provider error on the first attempt, so Pi retries
+ *   retryN  the same on the first N attempts, for example `retry3`
  * `level` is undefined when thinking is off.
  */
 export function createReply(prompt: string, level: ThinkingLevel | undefined): DemoReply {
@@ -72,7 +106,26 @@ export function createReply(prompt: string, level: ThinkingLevel | undefined): D
 		return { thinking, text: "", delayMs, error: ERROR_MESSAGE };
 
 	const sectionCount = hasKeyword(prompt, "long") ? LONG_SECTION_COUNT : 1;
-	return { thinking, text: createAnswer(prompt, sectionCount), delayMs };
+	const retryableError = readRetryableError(prompt);
+	return { thinking, text: createAnswer(prompt, sectionCount), delayMs, retryableError };
+}
+
+/** Retryable error for the `retry` or `retryN` keyword, undefined without it or for `retry0`. */
+function readRetryableError(prompt: string): RetryableError | undefined {
+	const match = RETRY_KEYWORD_PATTERN.exec(prompt);
+	if (match === null)
+		return undefined;
+
+	const attempts = match[1] === "" ? 1 : Number(match[1]);
+	return attempts > 0 ? { message: RETRYABLE_ERROR_MESSAGE, attempts } : undefined;
+}
+
+/**
+ * Builds the reply to a summary request. It starts after a pause, so Pi's
+ * compaction or branch summary indicator stays visible for a while.
+ */
+export function createSummaryReply(): DemoReply {
+	return { text: SUMMARY_TEXT, delayMs: SUMMARY_DELAY_MS };
 }
 
 /** Whether `prompt` has `keyword` as a whole word, in any case. */

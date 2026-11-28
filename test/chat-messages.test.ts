@@ -41,6 +41,20 @@ test("styleChatMessages draws user messages as prompt boxes, also the ones added
 	assert.ok(lines[1]?.includes(`${RESET}${BOX_COLORS.background}  `));
 });
 
+test("styleChatMessages moves the user message boxes right by the indent", () => {
+	const chat = new Container();
+	chat.addChild(createUserMessage("text"));
+	styleChatMessages(chat, { ...createStyle(), indent: 3 });
+
+	const lines = chat.render(40);
+	assert.deepEqual(lines.map(readRow), ["   <bar>┃</>", "   <bar>┃</>  text", "   <bar>┃</>"]);
+	for (const line of lines)
+		assert.equal(visibleWidth(line.replaceAll(/<\/?(bar)?>/g, "")), 40);
+
+	const narrowLines = chat.render(6);
+	assert.ok(narrowLines.every((line) => !line.includes("┃")), "too narrow for the indented box");
+});
+
 test("styleChatMessages resolves the bar color once per message from its entry id", () => {
 	const chat = new Container();
 	const messageIds: Array<string | undefined> = [];
@@ -114,7 +128,7 @@ test("styleChatMessages restores the chat and its messages", () => {
 function createStyle(
 	resolveBarColor: ChatMessageStyle["resolveBarColor"] = () => (text) => `<bar>${text}</>`,
 ): ChatMessageStyle {
-	return { readBoxColors: () => BOX_COLORS, resolveBarColor };
+	return { readBoxColors: () => BOX_COLORS, resolveBarColor, indent: 0 };
 }
 
 /** Pi's user message with `text`, with a text style that needs no initialized Pi theme. */

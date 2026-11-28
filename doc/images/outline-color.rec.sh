@@ -36,11 +36,11 @@ THINKING_LEVELS=('minimal' 'low' 'medium' 'high' 'xhigh' 'max')
 Require 'pi'
 
 # The recording lives next to the GIF it produces
-SetOutput "$SCRIPT_DIR/demo.gif"
+SetOutput "$SCRIPT_DIR/outline-color.gif"
 
 # Only the prompt box and the lines around it matter
 SetCols 80
-SetRows 11
+SetRows 9
 SetFontSize 36
 SetFontFamily 'Iosevka Term'
 SetTheme 'asciinema'

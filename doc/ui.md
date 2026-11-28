@@ -83,6 +83,9 @@ below it. They have no status line, and no half row at the bottom edge.
   with, so the session history shows the level of each prompt. It does not
   change when the level changes later.
 - The text keeps Pi's Markdown rendering and theme `userMessageText` color.
+- `"userMessageIndent": N` in the [config](../README.md#configuration) moves
+  the boxes N columns right of the prompt box. Only the left side is padded, so
+  the boxes get narrower and keep the right edge. The prompt box does not move.
 - When the chat is too narrow for a box, the message is drawn as Pi draws it.
 
 Pi's chat status `Thinking level: <level>`, shown after a level change, is
