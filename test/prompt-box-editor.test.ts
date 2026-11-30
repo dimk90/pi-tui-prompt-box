@@ -167,6 +167,38 @@ test("PromptBoxEditor shows Pi's scroll indicators right-aligned in the padding 
 	assert.equal(shortRows[shortRows.length - 3]?.trim(), "┃");
 });
 
+test("PromptBoxEditor draws the console style with a thin bar, lines, and no background", () => {
+	const editor = createEditor({ borderColor: (text) => `<muted>${text}</>` });
+	editor.setPromptStyle("console");
+	editor.borderColor = (text) => `<bar>${text}</>`;
+	editor.setText("hello");
+
+	const lines = editor.render(16);
+	assert.deepEqual(lines.map((line) => stripTerminalSequences(line)), [
+		` <muted>${"─".repeat(15)}</>`,
+		" <bar>│</>  hello       ",
+		" <bar>│</>              ",
+		" <bar>│</>  model       ",
+		` <muted>${"─".repeat(15)}</>`,
+	]);
+	for (const line of lines)
+		assert.ok(!line.includes(BOX_COLORS.background) && !line.includes(BOX_COLORS.halfBlock), "no box colors");
+});
+
+test("PromptBoxEditor shows the console style scroll indicators in the top line and the blank row", () => {
+	const editor = createEditor();
+	editor.setPromptStyle("console");
+	editor.setText(Array.from({ length: 30 }, (_, index) => `line ${index}`).join("\n"));
+	editor.render(40);
+	const state = Reflect.get(editor, "state") as { cursorLine: number };
+	state.cursorLine = 10;
+
+	const rows = editor.render(40).map((line) => stripTerminalSequences(line));
+	assert.equal(rows[0], ` ${"─".repeat(32)} 10 ↑ ─`, "↑ before the last ` ─` of the top line");
+	assert.ok(rows[rows.length - 3]?.endsWith("8 ↓  "), "↓ in the same column as ↑");
+	assert.equal(visibleWidth(rows[0] ?? ""), 40);
+});
+
 test("PromptBoxEditor aligns the autocomplete item text with the input text", () => {
 	const editor = createEditor();
 	editor.setText("/mo");

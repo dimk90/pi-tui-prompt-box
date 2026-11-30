@@ -41,6 +41,19 @@ test("styleChatMessages draws user messages as prompt boxes, also the ones added
 	assert.ok(lines[1]?.includes(`${RESET}${BOX_COLORS.background}  `));
 });
 
+test("styleChatMessages draws user messages with only the thin bar in the console style", () => {
+	const chat = new Container();
+	chat.addChild(createUserMessage("first\n\nsecond"));
+	styleChatMessages(chat, { ...createStyle(), promptStyle: "console", indent: 1 });
+
+	const lines = chat.render(40);
+	assert.deepEqual(lines.map(readRow), ["", " <bar>│</>  first", " <bar>│</>", " <bar>│</>  second", ""]);
+	for (const line of lines) {
+		assert.equal(visibleWidth(line.replaceAll(/<\/?(bar)?>/g, "")), 40);
+		assert.ok(!line.includes(BOX_COLORS.background) && !line.includes(PI_BACKGROUND), "no background");
+	}
+});
+
 test("styleChatMessages moves the user message boxes right by the indent", () => {
 	const chat = new Container();
 	chat.addChild(createUserMessage("text"));
@@ -128,7 +141,7 @@ test("styleChatMessages restores the chat and its messages", () => {
 function createStyle(
 	resolveBarColor: ChatMessageStyle["resolveBarColor"] = () => (text) => `<bar>${text}</>`,
 ): ChatMessageStyle {
-	return { readBoxColors: () => BOX_COLORS, resolveBarColor, indent: 0 };
+	return { promptStyle: "box", readBoxColors: () => BOX_COLORS, resolveBarColor, indent: 0 };
 }
 
 /** Pi's user message with `text`, with a text style that needs no initialized Pi theme. */

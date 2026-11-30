@@ -7,7 +7,7 @@
 import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
 import type { RgbColor, TUI } from "@earendil-works/pi-tui";
 
-import { getConfigFilePath, loadConfigFile } from "./config.ts";
+import { getConfigFilePath, loadConfigFile, resolvePromptStyle } from "./config.ts";
 import { findPromptThinkingLevel } from "./prompt-thinking-level.ts";
 import { findRoutedModel } from "./routed-model.ts";
 import { watchTerminalBackground } from "./terminal-background.ts";
@@ -69,10 +69,16 @@ export default function promptBox(pi: ExtensionAPI): void {
 		for (const warning of warnings)
 			ctx.ui.notify(warning, "warning");
 
-		stopWatchingBackground = watchTerminalBackground(editorTui, (background) => {
-			terminalBackground = background;
-			editorTui?.requestRender();
-		});
+		const promptStyle = resolvePromptStyle(config.style, process.env.TERM);
+		editor.setPromptStyle(promptStyle);
+
+		// The console style has no background, so the terminal is not asked for its own
+		if (promptStyle === "box") {
+			stopWatchingBackground = watchTerminalBackground(editorTui, (background) => {
+				terminalBackground = background;
+				editorTui?.requestRender();
+			});
+		}
 
 		restoreContainers = padPiContainers(editorTui, editor);
 
@@ -86,7 +92,12 @@ export default function promptBox(pi: ExtensionAPI): void {
 		};
 		const chat = config.userMessageBoxes ? findPiContainers(editorTui, editor)?.chat : undefined;
 		if (chat)
-			restoreChatMessages = styleChatMessages(chat, { readBoxColors, resolveBarColor, indent: config.userMessageIndent });
+			restoreChatMessages = styleChatMessages(chat, {
+				promptStyle,
+				readBoxColors,
+				resolveBarColor,
+				indent: config.userMessageIndent,
+			});
 
 		// Search before setFooter(): it removes the current footer from the tree before calling the factory
 		const builtInFooter = findBuiltInFooter(editorTui);

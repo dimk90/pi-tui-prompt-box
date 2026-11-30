@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1] - Unreleased
+
+### New
+* `[ui]` Draw the box with lines and no background on the Linux native console (`TERM=linux`).
+* `[config]` Add the `style` option to choose the box or the console style.
+
+
 ## [0.3.0] - 28.11.2026
 
 ### New

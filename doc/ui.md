@@ -142,6 +142,37 @@ Fullscreen mode with the `auto` scrollbar: the chat, queued messages, widgets,
 dialogs, prompt box, and footer leave the last terminal column empty, so the scrollbar
 does not cover the chat and all right edges stay aligned.
 
+## Linux console
+
+```
+ ───────────────────────────────────────────────────────────────────────────
+ │  █
+ │
+ │  Big Pickle OpenCode Zen · medium  ⠏
+ ───────────────────────────────────────────────────────────────────────────
+```
+
+The fonts of the Linux console (`TERM=linux`), such as Terminus, have 256
+glyphs: no `┃`, `╹`, or `▀`, and only 8 or 16 colors for the box background.
+There the box is drawn in the console style, with glyphs these fonts have.
+`"style"` in the [config](../README.md#configuration) changes the choice:
+`auto` (default) uses the console style only when `TERM` is `linux`, `box`
+and `console` always use that style.
+
+- No box background, so the terminal background is not read.
+- `│` — accent bar, the same color as `┃` in the box style.
+- `─` — a line in theme `borderMuted` in place of the top padding row and
+  the half row. It starts in the accent bar column and ends at the right edge
+  of the box.
+- Scroll indicators: `N ↑` goes into the top line, before its last ` ─`.
+  `N ↓` stays in the blank line, in the same column, so both leave two
+  columns before the right edge of the box.
+- User messages: the text lines get only the `│` bar, without background.
+  The empty rows above and below the text have no bar.
+- The status line, autocomplete list, and other parts of Pi are the same as in
+  the box style. Pi's busy indicator uses braille glyphs, which these fonts
+  don't have, so the spinner may show as a placeholder glyph.
+
 ## Colors
 
 The box background has the hue of the terminal background and is slightly
