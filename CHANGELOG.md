@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.3.1] - Unreleased
+## [0.3.1] - 30.11.2026
 
 ### New
 * `[ui]` Draw the box with lines and no background on the Linux native console (`TERM=linux`).
