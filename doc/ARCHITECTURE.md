@@ -10,8 +10,8 @@ repeating it.
 
 ```text
 session_start    → install PromptBoxEditor via setEditorComponent,
-                   load the config,
-                   watch the terminal background,
+                   load the config, resolve the prompt style,
+                   watch the terminal background (box style only),
                    pad Pi's chat, queued messages, widgets, and dialogs,
                    restyle the chat messages unless the config turns it off,
                    wrap Pi's built-in footer in PaddedFooter via setFooter
@@ -90,6 +90,12 @@ only and the extension never writes it. A missing file or key gives the
 default. An unreadable or invalid file, an invalid value, and an unknown key
 each give a warning through `ctx.ui.notify`, and the default is used.
 
+`resolvePromptStyle()` turns the `style` option into the prompt style:
+`auto` gives `console` when `TERM` is `linux`, else `box`. The editor is
+built before the config is read, so `session_start` passes the style with
+`setPromptStyle()`. The editor draws the box style until then. The style is
+also passed to `styleChatMessages()`.
+
 `userMessageIndent` is passed to `styleChatMessages()` as the left margin of
 the user message boxes.
 
@@ -111,7 +117,8 @@ Pi exports `UserMessageComponent`. Its Markdown child keeps rendering the text,
 so Pi's Markdown transforms and terminal prompt marks stay. The Markdown draws
 Pi's padding and background itself, so its `paddingX`, `paddingY`, and
 `defaultTextStyle` fields (private in Pi's types) are changed to render only
-the text lines, which `renderBoxRow()` then wraps like the editor rows. Pi
+the text lines, which `renderBoxRow()` then wraps like the editor rows. In
+the console style the padding rows are empty lines. Pi
 replaces the Markdown when the `outputPad` setting changes, so each render
 looks it up again. When it is not found, or below the box minimum width, the
 fields are set back and the message renders as Pi draws it.
@@ -174,6 +181,11 @@ specifies; `SELECT_PREFIX_WIDTH` is the width of Pi's item prefix. Styled
 content may reset all attributes, so every reset inside a box row is followed
 by the box background again.
 
+In the console style ([ui.md](ui.md#linux-console)), `renderBoxRow()` gets no
+box colors and draws the thin bar without background, and the top padding row
+and the half row are replaced by lines. The row count stays the same, so
+mouse mapping is unchanged.
+
 Pi copies its editor `paddingX` setting to the editor with `setPaddingX()`,
 also when it changes. The editor keeps the value in its own field, returns it
 from `getPaddingX()`, and adds it to both box margins on each render. The base
@@ -197,7 +209,7 @@ from `ctx.ui.theme` at render time, so theme changes apply on the next render.
 ## Box Background
 
 Pi themes have no background color, and Pi keeps the terminal colors it read
-private. So `session_start` asks the terminal itself with
+private. So, in the box style only, `session_start` asks the terminal itself with
 `tui.queryTerminalColors()`, the same query Pi sends, with Pi's 100 ms timeout,
 and again on every light/dark change the terminal reports through
 `tui.onTerminalColorSchemeChange()`. Pi's TUI matches the replies to the
@@ -239,7 +251,7 @@ kinds are drawn in full, as is an indicator without a spinner frame.
 
 ## State
 
-Nothing is persisted. The config is read at session start and not kept after it. The editor keeps Pi's current status indicator. The
+Nothing is persisted. The config is read at session start and not kept after it, except the prompt style, which the editor and the chat message styling keep. The editor keeps Pi's current status indicator. The
 extension keeps the functions that remove the container padding and the message
 styling, the function that stops watching the terminal background, and the last reported background.
 Model, thinking level, and routed model are read from the context at render time.

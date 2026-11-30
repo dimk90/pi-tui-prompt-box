@@ -14,10 +14,26 @@ import { getAgentDir } from "@earendil-works/pi-coding-agent";
 /** Global override file; project-local configuration is not supported. */
 export const CONFIG_FILE_NAME = "pi-tui-prompt-box.json";
 
+/** Terminal type of the Linux console, whose fonts have no glyphs for the box. */
+const LINUX_CONSOLE_TERM = "linux";
+
+/**
+ * Look of the prompt box: `box` with the background, or `console` with lines for the 256-glyph Linux console
+ * fonts; see doc/ui.md.
+ */
+export type PromptStyle = "box" | "console";
+
+/** Prompt style option; `auto` picks `console` on the Linux console and `box` elsewhere. */
+export type PromptStyleSetting = "auto" | PromptStyle;
+
+const PROMPT_STYLE_SETTINGS: readonly PromptStyleSetting[] = ["auto", "box", "console"];
+
 /**
  * Options of the extension.
  */
 export interface PromptBoxConfig {
+	/** Look of the prompt box and the user message boxes. */
+	style: PromptStyleSetting;
 	/** Draw user messages in the chat as prompt boxes and hide Pi's thinking level status; see doc/ui.md. */
 	userMessageBoxes: boolean;
 	/** Columns added to the left of the user message boxes; used only with `userMessageBoxes`. */
@@ -35,7 +51,17 @@ export interface ConfigLoadResult {
 }
 
 /** Configuration used when no override file exists. */
-export const DEFAULT_CONFIG: Readonly<PromptBoxConfig> = { userMessageBoxes: true, userMessageIndent: 0 };
+export const DEFAULT_CONFIG: Readonly<PromptBoxConfig> = { style: "auto", userMessageBoxes: true, userMessageIndent: 0 };
+
+/**
+ * Resolves the `style` option for the terminal type `term` (the `TERM` environment variable).
+ */
+export function resolvePromptStyle(setting: PromptStyleSetting, term: string | undefined): PromptStyle {
+	if (setting !== "auto")
+		return setting;
+
+	return term === LINUX_CONSOLE_TERM ? "console" : "box";
+}
 
 /**
  * Returns the absolute path of the global override file.
@@ -80,7 +106,12 @@ function applyOverrides(overrides: object, filePath: string): ConfigLoadResult {
 	const config = { ...DEFAULT_CONFIG };
 	const warnings: string[] = [];
 	for (const [key, value] of Object.entries(overrides)) {
-		if (key === "userMessageBoxes") {
+		if (key === "style") {
+			if (isPromptStyleSetting(value))
+				config.style = value;
+			else
+				warnings.push(`"${key}" in ${filePath} must be "auto", "box", or "console".`);
+		} else if (key === "userMessageBoxes") {
 			if (typeof value === "boolean")
 				config.userMessageBoxes = value;
 			else
@@ -96,6 +127,13 @@ function applyOverrides(overrides: object, filePath: string): ConfigLoadResult {
 	}
 
 	return { config, warnings };
+}
+
+/**
+ * Checks if `value` is a valid `style` option.
+ */
+function isPromptStyleSetting(value: unknown): value is PromptStyleSetting {
+	return PROMPT_STYLE_SETTINGS.some((setting) => setting === value);
 }
 
 /**

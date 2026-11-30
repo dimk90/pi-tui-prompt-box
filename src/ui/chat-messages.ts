@@ -6,6 +6,7 @@
 import { UserMessageComponent } from "@earendil-works/pi-coding-agent";
 import { type Component, Markdown, Spacer, stripTerminalSequences } from "@earendil-works/pi-tui";
 
+import type { PromptStyle } from "../config.ts";
 import type { ReadBoxColors } from "./colors.ts";
 import type { ParentComponent } from "./padded-containers.ts";
 import { BAR_WIDTH, INNER_PADDING, renderBoxRow } from "./prompt-box-editor.ts";
@@ -19,6 +20,8 @@ const MARKDOWN_BLOCK_FIELDS = ["paddingX", "paddingY", "defaultTextStyle"] as co
  * Look of the restyled chat messages.
  */
 export interface ChatMessageStyle {
+	/** Look of the prompt box; in the console style the user messages get only the bar, without background. */
+	promptStyle: PromptStyle;
 	/** Called on every render, so the user message boxes follow the terminal background like the prompt box. */
 	readBoxColors: ReadBoxColors;
 	/**
@@ -70,7 +73,8 @@ export function styleChatMessages(chat: ParentComponent, style: ChatMessageStyle
 
 /**
  * Makes the user `message` render as a prompt box: accent bar, and the text lines between a top and a bottom
- * padding row on the box background, moved right by the style indent; see doc/ui.md.
+ * padding row on the box background, moved right by the style indent; see doc/ui.md. In the console style the
+ * padding rows are empty and only the text lines get the bar.
  *
  * Pi's Markdown inside the message keeps rendering the text, without its own padding and background. Pi
  * replaces it when the `outputPad` setting changes, so it is looked up on every render. When it is not found,
@@ -103,12 +107,14 @@ function boxUserMessage(message: UserMessageComponent, style: ChatMessageStyle):
 		if (textLines.length === 0)
 			return textLines;
 
-		const boxStyle = { margins, barColor, colors: style.readBoxColors() };
+		const colors = style.promptStyle === "console" ? undefined : style.readBoxColors();
+		const boxStyle = { margins, barColor, colors };
+		const paddingRow = colors ? renderBoxRow("", textWidth, boxStyle) : " ".repeat(width);
 
 		return [
-			renderBoxRow("", textWidth, boxStyle),
+			paddingRow,
 			...textLines.map((line) => renderBoxRow(line, textWidth, boxStyle)),
-			renderBoxRow("", textWidth, boxStyle),
+			paddingRow,
 		];
 	};
 

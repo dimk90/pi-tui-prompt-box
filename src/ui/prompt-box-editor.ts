@@ -13,6 +13,7 @@ import {
 	visibleWidth,
 } from "@earendil-works/pi-tui";
 
+import type { PromptStyle } from "../config.ts";
 import { type BoxColors, type ReadBoxColors, RESET } from "./colors.ts";
 import type { ReadRightPadding } from "./scrollbar-padding.ts";
 import type { BashMode } from "./status-line.ts";
@@ -48,6 +49,13 @@ const SCROLL_UP = "↑";
 const SCROLL_DOWN = "↓";
 // Columns between a scroll indicator and the right edge of the box; it extends into the inner padding
 const SCROLL_INDICATOR_GAP = 1;
+// In the console style the up indicator ends the top line with ` ─`, so both indicators leave two columns
+const CONSOLE_SCROLL_INDICATOR_GAP = 2;
+
+// Accent bars of the box style and of the console style, whose fonts have only the light box drawing glyphs
+const BOX_BAR = "┃";
+const CONSOLE_BAR = "│";
+const CONSOLE_LINE = "─";
 
 // Returned by renderBottomBorder() so render() can find where the text lines end
 const BOTTOM_BORDER_MARKER = "\x00prompt-box-bottom-border\x00";
@@ -89,7 +97,8 @@ interface BoxMargins {
 export interface BoxStyle {
 	margins: BoxMargins;
 	barColor: (text: string) => string;
-	colors: BoxColors;
+	/** Box background; without it the rows are drawn in the console style: a thin bar and no background. */
+	colors: BoxColors | undefined;
 }
 
 /**
@@ -109,6 +118,8 @@ export interface BoxStyle {
  * with it; the text padding inside the box stays the same.
  * Pi's scroll indicators (`N ↑`, `N ↓`) go right-aligned into the padding rows
  * around the text, in the theme `borderColor` (Pi's `borderMuted`).
+ * In the console style (`setPromptStyle`), the box has no background: a thin bar, and lines in the theme
+ * `borderColor` in place of the top padding row and the half row.
  */
 export class PromptBoxEditor extends CustomEditor {
 	private readonly renderStatus: RenderStatus;
@@ -123,6 +134,7 @@ export class PromptBoxEditor extends CustomEditor {
 	private statusIndicator: StatusIndicator | undefined;
 	// Pi's editor paddingX setting; the base editor keeps 0, so its text indent inside the box stays the same
 	private boxPaddingX = 0;
+	private promptStyle: PromptStyle = "box";
 	// Text lines hidden above and below the visible ones, set by the base render through the border methods
 	private hiddenAbove = 0;
 	private hiddenBelow = 0;
@@ -179,6 +191,17 @@ export class PromptBoxEditor extends CustomEditor {
 		this.tui.requestRender();
 	}
 
+	/**
+	 * Sets the look of the box; the config is read after Pi builds the editor.
+	 */
+	setPromptStyle(style: PromptStyle): void {
+		if (this.promptStyle === style)
+			return;
+
+		this.promptStyle = style;
+		this.tui.requestRender();
+	}
+
 	// In the box layout the base top border is dropped; only its hidden line count is kept
 	protected override renderTopBorder(width: number, hiddenLineCount: number): string {
 		if (this.renderingFallback)
@@ -216,22 +239,30 @@ export class PromptBoxEditor extends CustomEditor {
 
 		const boxWidth = width - margins.left - margins.right - BAR_WIDTH;
 		const barColor = this.barColor;
-		const colors = this.readBoxColors();
+		const isConsole = this.promptStyle === "console";
+		const colors = isConsole ? undefined : this.readBoxColors();
 		const status = this.renderStatusLine(textWidth, barColor);
 
-		const scrollUp = this.renderScrollIndicator(SCROLL_UP, this.hiddenAbove, textWidth);
-		const scrollDown = this.renderScrollIndicator(SCROLL_DOWN, this.hiddenBelow, textWidth);
+		const indicatorGap = isConsole ? CONSOLE_SCROLL_INDICATOR_GAP : SCROLL_INDICATOR_GAP;
+		const scrollDown = this.renderScrollIndicator(SCROLL_DOWN, this.hiddenBelow, textWidth, indicatorGap);
 
 		const autocompleteIndent = " ".repeat(margins.left + TEXT_OFFSET - SELECT_PREFIX_WIDTH);
 
 		const style = { margins, barColor, colors };
+		const lineWidth = BAR_WIDTH + boxWidth;
+		const topRow = colors
+			? renderBoxRow(this.renderScrollIndicator(SCROLL_UP, this.hiddenAbove, textWidth, indicatorGap), textWidth, style)
+			: renderLineRow(this.renderTopLine(lineWidth), margins);
+		const bottomRow = colors
+			? renderHalfRow("╹", "▀", boxWidth, { ...style, colors })
+			: renderLineRow(this.editorTheme.borderColor(CONSOLE_LINE.repeat(lineWidth)), margins);
 
 		return [
-			renderBoxRow(scrollUp, textWidth, style),
+			topRow,
 			...textLines.map((line) => renderBoxRow(line, textWidth, style)),
 			renderBoxRow(scrollDown, textWidth, style),
 			renderBoxRow(status, textWidth, style),
-			renderHalfRow("╹", "▀", boxWidth, style),
+			bottomRow,
 			...autocompleteLines.map((line) => padToWidth(autocompleteIndent + line, width)),
 		];
 	}
@@ -284,18 +315,35 @@ export class PromptBoxEditor extends CustomEditor {
 	}
 
 	/**
-	 * Renders Pi's scroll indicator (`N ↑`) right-aligned `SCROLL_INDICATOR_GAP` columns before the box edge, so
-	 * it extends into the inner padding, or an empty row content when no lines are hidden. The label is cut from
-	 * the right when the box is too narrow.
+	 * Renders Pi's scroll indicator (`N ↑`) right-aligned `gap` columns before the box edge, so it extends into
+	 * the inner padding, or an empty row content when no lines are hidden. The label is cut from the right when
+	 * the box is too narrow.
 	 */
-	private renderScrollIndicator(direction: string, hiddenLineCount: number, textWidth: number): string {
+	private renderScrollIndicator(direction: string, hiddenLineCount: number, textWidth: number, gap: number): string {
 		if (hiddenLineCount < 1)
 			return "";
 
-		const indicatorWidth = textWidth + INNER_PADDING - SCROLL_INDICATOR_GAP;
+		const indicatorWidth = textWidth + INNER_PADDING - gap;
 		const label = truncateToWidth(`${hiddenLineCount} ${direction}`, indicatorWidth, "");
 
 		return " ".repeat(indicatorWidth - visibleWidth(label)) + this.editorTheme.borderColor(label);
+	}
+
+	/**
+	 * Renders the top line of the console style, `lineWidth` columns wide, with Pi's scroll indicator (`N ↑`)
+	 * before its last ` ─`, so it ends in the same column as the indicator below the text.
+	 */
+	private renderTopLine(lineWidth: number): string {
+		if (this.hiddenAbove < 1)
+			return this.editorTheme.borderColor(CONSOLE_LINE.repeat(lineWidth));
+
+		const ending = ` ${CONSOLE_LINE}`;
+		// One line glyph stays before the label, after it a space
+		const labelWidth = Math.max(0, lineWidth - ending.length - 2);
+		const label = truncateToWidth(`${this.hiddenAbove} ${SCROLL_UP}`, labelWidth, "");
+		const lineStart = CONSOLE_LINE.repeat(lineWidth - visibleWidth(label) - ending.length - 1);
+
+		return this.editorTheme.borderColor(`${lineStart} ${label}${ending}`);
 	}
 
 	/**
@@ -366,7 +414,12 @@ function padToWidth(line: string, width: number): string {
 /**
  * Renders the thin bottom edge of the box with half blocks.
  */
-function renderHalfRow(barChar: string, fillChar: string, boxWidth: number, style: BoxStyle): string {
+function renderHalfRow(
+	barChar: string,
+	fillChar: string,
+	boxWidth: number,
+	style: BoxStyle & { colors: BoxColors },
+): string {
 	const { margins, barColor, colors } = style;
 	const leftMargin = " ".repeat(margins.left);
 	const rightMargin = " ".repeat(margins.right);
@@ -375,7 +428,15 @@ function renderHalfRow(barChar: string, fillChar: string, boxWidth: number, styl
 }
 
 /**
- * Renders one full-height box row: accent bar, padding and content on the box background.
+ * Renders a line of the console style, `line` already colored, between the box margins.
+ */
+function renderLineRow(line: string, margins: BoxMargins): string {
+	return `${" ".repeat(margins.left)}${line}${RESET}${" ".repeat(margins.right)}`;
+}
+
+/**
+ * Renders one full-height box row: accent bar, padding and content on the box background, or on the terminal
+ * background with a thin bar in the console style.
  * Content wider than `textWidth` extends into the right inner padding; only scroll indicators do that.
  */
 export function renderBoxRow(content: string, textWidth: number, style: BoxStyle): string {
@@ -384,9 +445,12 @@ export function renderBoxRow(content: string, textWidth: number, style: BoxStyle
 	const rightMargin = " ".repeat(margins.right);
 	const padding = " ".repeat(INNER_PADDING);
 	const fill = " ".repeat(Math.max(0, textWidth + INNER_PADDING - visibleWidth(content)));
+	if (!colors)
+		return `${leftMargin}${barColor(CONSOLE_BAR)}${RESET}${padding}${content}${fill}${RESET}${rightMargin}`;
+
 	// Styled content may reset all attributes, which would also drop the box background
 	const boxedContent = content.replaceAll(RESET, RESET + colors.background);
 	const box = `${colors.background}${padding}${boxedContent}${fill}${RESET}`;
 
-	return `${leftMargin}${barColor("┃")}${RESET}${box}${rightMargin}`;
+	return `${leftMargin}${barColor(BOX_BAR)}${RESET}${box}${rightMargin}`;
 }

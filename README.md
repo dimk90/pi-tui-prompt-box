@@ -5,7 +5,8 @@
   <br>
   <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square" alt="License: MIT"></a>
   <a href="https://pi.dev/packages/pi-tui-prompt-box"><img src="https://img.shields.io/badge/Pi-Package-6366F1?style=flat-square" alt="Pi Package"></a>
-  <a href="https://www.npmjs.com/package/pi-tui-prompt-box"><img src="https://img.shields.io/npm/v/pi-tui-prompt-box?style=flat-square&amp;logoColor=white" alt="npm version"></a>
+  <a href="https://www.npmjs.com/package/pi-tui-prompt-box"><img src="https://img.shields.io/npm/v/pi-tui-prompt-box?style=flat-square&amp;logo=npm&amp;logoColor=white" alt="npm version"></a>
+  <a href="https://discord.com/channels/1456806362351669492/1457744485428629628/threads/1576345710071128174"><img src="https://img.shields.io/static/v1?label=%20&message=Community&color=5865F2&labelColor=555&style=flat-square&logo=discord&logoColor=white" alt="Discord Community"></a>
 </p>
 
 <br>
