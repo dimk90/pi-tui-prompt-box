@@ -54,6 +54,21 @@ test("styleChatMessages draws user messages with only the thin bar in the consol
 	}
 });
 
+test("styleChatMessages puts Pi's prompt marks at the start of the first and the last box row", () => {
+	for (const promptStyle of ["box", "console"] as const) {
+		for (const text of ["one line", "first\n\nsecond"]) {
+			const chat = new Container();
+			chat.addChild(createUserMessage(text));
+			styleChatMessages(chat, { ...createStyle(), promptStyle });
+
+			const lines = chat.render(40);
+			assert.ok(lines[0]?.startsWith("\x1b]133;A\x07"), `${promptStyle}: start mark on the first row`);
+			assert.ok(lines.at(-1)?.startsWith("\x1b]133;B\x07\x1b]133;C\x07"), `${promptStyle}: end marks on the last row`);
+			assert.equal(lines.join("").match(/\x1b\]133;/g)?.length, 3, `${promptStyle}: no other marks`);
+		}
+	}
+});
+
 test("styleChatMessages moves the user message boxes right by the indent", () => {
 	const chat = new Container();
 	chat.addChild(createUserMessage("text"));

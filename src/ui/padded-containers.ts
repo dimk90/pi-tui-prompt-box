@@ -6,6 +6,7 @@
 import type { Component, TuiMouseEvent, TuiMouseEventResult } from "@earendil-works/pi-tui";
 
 import { LEFT_MARGIN, RIGHT_MARGIN } from "./prompt-box-editor.ts";
+import { LEADING_PROMPT_MARKS } from "./prompt-marks.ts";
 import { type ReadRightPadding, readScrollbarPadding } from "./scrollbar-padding.ts";
 
 // Pi's TUI children, in this order: document, queued messages, status, widgets above, editor,
@@ -56,7 +57,7 @@ export function padPiContainers(root: Component, editor: Component): (() => void
 
 /**
  * Makes `component` render narrower by the box margins and `readRightPadding()`, with every line indented by
- * the left margin.
+ * the left margin. Pi's prompt marks stay at the start of the line, before the margin; see prompt-marks.ts.
  *
  * Only this instance is changed, not its class, so Pi keeps its own reference and keeps updating it, in
  * both regular and fullscreen mode. Mouse events are passed in the component coordinates; events on the
@@ -80,7 +81,7 @@ export function padComponent(
 		const innerWidth = readInnerWidth(width);
 		if (innerWidth < 1) return render(width);
 		const leftMargin = " ".repeat(LEFT_MARGIN);
-		return render(innerWidth).map((line) => leftMargin + line);
+		return render(innerWidth).map((line) => indentLine(line, leftMargin));
 	};
 	if (handleMouse) {
 		component.handleMouse = (event: TuiMouseEvent): TuiMouseEventResult | undefined => {
@@ -97,6 +98,14 @@ export function padComponent(
 		Reflect.deleteProperty(component, "render");
 		Reflect.deleteProperty(component, "handleMouse");
 	};
+}
+
+/**
+ * Returns `line` with `margin` put after Pi's prompt marks at its start, or at its start when it has none.
+ */
+function indentLine(line: string, margin: string): string {
+	const marks = LEADING_PROMPT_MARKS.exec(line)?.[0] ?? "";
+	return marks + margin + line.slice(marks.length);
 }
 
 /**
