@@ -56,7 +56,9 @@ The containers can't be replaced in the tree: fullscreen mode builds its
 layout from the container objects, not from the TUI children. So
 `padComponent()` sets its own `render` and `handleMouse` on each container
 instance, never on Pi's classes, and both modes use them. Pi keeps adding
-children to the same objects, so nothing else changes. A container with its
+children to the same objects, so nothing else changes. Pi's OSC 133 prompt
+marks at the start of a line stay there, before the margin, as Pi finds them
+only at the start of a line. A container with its
 own `render` is already padded and is not padded again. Pi keeps these
 containers across extension reloads and session changes, so
 `session_shutdown` deletes the own properties for the next extension
@@ -118,7 +120,12 @@ so Pi's Markdown transforms and terminal prompt marks stay. The Markdown draws
 Pi's padding and background itself, so its `paddingX`, `paddingY`, and
 `defaultTextStyle` fields (private in Pi's types) are changed to render only
 the text lines, which `renderBoxRow()` then wraps like the editor rows. In
-the console style the padding rows are empty lines. Pi
+the console style the padding rows are empty lines. Pi puts its OSC 133 prompt
+marks at the start of the first and the last text line, and finds them only at
+the start of a line: it removes them in regular mode, and fullscreen mode
+jumps to prompts by them. So `takePromptMarks()` moves the prompt start mark to
+the start of the top padding row and the other marks to the bottom one. Inside
+a row they would reach the terminal, which reads them as a new shell prompt. Pi
 replaces the Markdown when the `outputPad` setting changes, so each render
 looks it up again. When it is not found, or below the box minimum width, the
 fields are set back and the message renders as Pi draws it.

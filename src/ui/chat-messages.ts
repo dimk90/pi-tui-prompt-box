@@ -10,11 +10,14 @@ import type { PromptStyle } from "../config.ts";
 import type { ReadBoxColors } from "./colors.ts";
 import type { ParentComponent } from "./padded-containers.ts";
 import { BAR_WIDTH, INNER_PADDING, renderBoxRow } from "./prompt-box-editor.ts";
+import { LEADING_PROMPT_MARKS, PROMPT_MARK } from "./prompt-marks.ts";
 
 // Pi's chat status after a thinking level change; the user message boxes show the level by their color
 const THINKING_LEVEL_STATUS = /^Thinking level: \S+$/;
 // Fields of Pi's Markdown that draw the padding and the background of a user message
 const MARKDOWN_BLOCK_FIELDS = ["paddingX", "paddingY", "defaultTextStyle"] as const;
+// Mark of the prompt start, which goes on the first row; the other marks go on the last row
+const PROMPT_START_MARK = "\x1b]133;A";
 
 /**
  * Look of the restyled chat messages.
@@ -76,7 +79,8 @@ export function styleChatMessages(chat: ParentComponent, style: ChatMessageStyle
  * padding row on the box background, moved right by the style indent; see doc/ui.md. In the console style the
  * padding rows are empty and only the text lines get the bar.
  *
- * Pi's Markdown inside the message keeps rendering the text, without its own padding and background. Pi
+ * Pi's Markdown inside the message keeps rendering the text, without its own padding and background. Pi's prompt
+ * marks are moved to the start of the first and the last row, see {@link takePromptMarks}. Pi
  * replaces it when the `outputPad` setting changes, so it is looked up on every render. When it is not found,
  * or below the box minimum width, the message renders as Pi draws it.
  *
@@ -103,18 +107,19 @@ function boxUserMessage(message: UserMessageComponent, style: ChatMessageStyle):
 		if (unpadded?.markdown !== markdown)
 			unpadded = { markdown, restore: unpadMarkdown(markdown) };
 
-		const textLines = render(textWidth);
-		if (textLines.length === 0)
-			return textLines;
+		const renderedLines = render(textWidth);
+		if (renderedLines.length === 0)
+			return renderedLines;
 
+		const { textLines, startMarks, endMarks } = takePromptMarks(renderedLines);
 		const colors = style.promptStyle === "console" ? undefined : style.readBoxColors();
 		const boxStyle = { margins, barColor, colors };
 		const paddingRow = colors ? renderBoxRow("", textWidth, boxStyle) : " ".repeat(width);
 
 		return [
-			paddingRow,
+			startMarks + paddingRow,
 			...textLines.map((line) => renderBoxRow(line, textWidth, boxStyle)),
-			paddingRow,
+			endMarks + paddingRow,
 		];
 	};
 
@@ -122,6 +127,39 @@ function boxUserMessage(message: UserMessageComponent, style: ChatMessageStyle):
 		Reflect.deleteProperty(message, "render");
 		restoreMarkdown();
 	};
+}
+
+/**
+ * Text lines of a user message without Pi's OSC 133 prompt marks, and the marks for the first and last box row.
+ */
+interface PromptMarks {
+	textLines: string[];
+	/** The prompt start mark. */
+	startMarks: string;
+	/** The marks of the prompt end and the command start. */
+	endMarks: string;
+}
+
+/**
+ * Takes Pi's OSC 133 prompt marks off the start of the user message `lines`, so they can go at the start of the
+ * box rows; see prompt-marks.ts.
+ */
+function takePromptMarks(lines: readonly string[]): PromptMarks {
+	let startMarks = "";
+	let endMarks = "";
+	const textLines = lines.map((line) => {
+		const marks = LEADING_PROMPT_MARKS.exec(line)?.[0] ?? "";
+		for (const mark of marks.match(PROMPT_MARK) ?? []) {
+			if (mark.startsWith(PROMPT_START_MARK))
+				startMarks += mark;
+			else
+				endMarks += mark;
+		}
+
+		return line.slice(marks.length);
+	});
+
+	return { textLines, startMarks, endMarks };
 }
 
 /**

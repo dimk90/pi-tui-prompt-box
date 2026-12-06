@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.2] - 06.12.2026
+
+### Fixed
+* `[ui]` Fix chat message rows hidden by Pi's terminal prompt marks.
+
+
 ## [0.3.1] - 30.11.2026
 
 ### New

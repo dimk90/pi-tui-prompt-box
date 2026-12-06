@@ -24,6 +24,14 @@ test("padPiContainers pads the chat, queued messages, and widgets, but not the h
 	assert.equal(Object.hasOwn(tree.chat, "render"), false);
 });
 
+test("padComponent keeps Pi's prompt marks at the start of the line, before the margin", () => {
+	const marks = "\x1b]133;B\x07\x1b]133;C\x07";
+	const component: Component = { render: () => ["\x1b]133;A\x07first", "middle", `${marks}last`], invalidate() {} };
+	padComponent(component);
+
+	assert.deepEqual(component.render(80), [`\x1b]133;A\x07${INDENT}first`, `${INDENT}middle`, `${marks}${INDENT}last`]);
+});
+
 test("padPiContainers pads the editor container only while a dialog replaces the editor", () => {
 	const tree = createTree();
 	const events: TuiMouseEvent[] = [];
